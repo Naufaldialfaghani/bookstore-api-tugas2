@@ -1,0 +1,166 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <title>Bookstore Polos (Metode API)</title>
+    <!-- Library Axios untuk koneksi ke API -->
+    <script src="https://cdn.jsdelivr.net/npm/axios/dist/axios.min.js"></script>
+</head>
+<body>
+
+    <h1>Daftar Buku (GET)</h1>
+
+    <!-- Form Input -->
+    <h3 id="formTitle">Tambah Buku Baru (POST)</h3>
+    
+    <!-- Tempat Muncul Pesan Error Validasi -->
+    <div id="errorBox" style="display:none;">
+        <strong style="color: red;">Error Validasi (VALIDASI):</strong>
+        <div id="errorList" style="color: red;"></div>
+        <br>
+    </div>
+    
+    <input type="hidden" id="bookId">
+    
+    <label>Judul:</label><br>
+    <input type="text" id="title"><br>
+    
+    <label>Penulis:</label><br>
+    <input type="text" id="author"><br>
+    
+    <label>Tahun:</label><br>
+    <input type="number" id="year"><br>
+    
+    <label>Deskripsi:</label><br>
+    <textarea id="description"></textarea><br><br>
+    
+    <button onclick="saveData()" id="btnSave">Simpan Data</button>
+    <button onclick="resetForm()" id="btnCancel" style="display:none;">Batal (Reset)</button>
+
+    <hr>
+
+    <!-- Tempat Daftar Buku Muncul -->
+    <div id="bookList">
+        <p>Memuat data (GET)...</p>
+    </div>
+
+    <script>
+        const API_URL = 'http://localhost:8000/api/books';
+
+        // 1. Ambil Data (GET)
+        async function fetchBooks() {
+            try {
+                const res = await axios.get(API_URL);
+                const books = res.data.data;
+                const list = document.getElementById('bookList');
+                
+                if (books.length === 0) {
+                    list.innerHTML = '<p>Data kosong (GET).</p>';
+                    return;
+                }
+
+                list.innerHTML = '';
+                books.forEach(b => {
+                    list.innerHTML += `
+                        <div>
+                            <p>
+                                <strong>${b.title}</strong> (${b.year}) - ${b.author} <br>
+                                ${b.description} <br>
+                                <button onclick="editBook(${b.id})">Edit (Ambil Detail)</button>
+                                <button onclick="deleteBook(${b.id})">Hapus (DELETE)</button>
+                            </p>
+                            <hr>
+                        </div>
+                    `;
+                });
+            } catch (e) {
+                document.getElementById('bookList').innerHTML = '<p>Gagal koneksi (GET). Pastikan server nyala.</p>';
+            }
+        }
+
+        // 2. Simpan Data (POST & UPDATE)
+        async function saveData() {
+            const id = document.getElementById('bookId').value;
+            const data = {
+                title: document.getElementById('title').value,
+                author: document.getElementById('author').value,
+                year: document.getElementById('year').value,
+                description: document.getElementById('description').value
+            };
+
+            const errorBox = document.getElementById('errorBox');
+            const errorList = document.getElementById('errorList');
+            errorBox.style.display = 'none';
+            errorList.innerHTML = '';
+
+            try {
+                if (id) {
+                    await axios.put(`${API_URL}/${id}`, data);
+                    alert("Berhasil Update (UPDATE)!");
+                } else {
+                    await axios.post(API_URL, data);
+                    alert("Berhasil Tambah (POST)!");
+                }
+                resetForm();
+                fetchBooks();
+            } catch (e) {
+                if (e.response && e.response.status === 422) {
+                    errorBox.style.display = 'block';
+                    const errors = e.response.data.errors;
+                    let msg = '';
+                    for (let key in errors) {
+                        msg += '- ' + errors[key][0] + '<br>';
+                    }
+                    errorList.innerHTML = msg;
+                }
+            }
+        }
+
+        // 3. Ambil Detail untuk Edit
+        async function editBook(id) {
+            try {
+                const res = await axios.get(`${API_URL}/${id}`);
+                const b = res.data.data;
+                
+                document.getElementById('bookId').value = b.id;
+                document.getElementById('title').value = b.title;
+                document.getElementById('author').value = b.author;
+                document.getElementById('year').value = b.year;
+                document.getElementById('description').value = b.description;
+                
+                document.getElementById('formTitle').innerText = 'Edit Buku (UPDATE)';
+                document.getElementById('btnSave').innerText = 'Update Data (UPDATE)';
+                document.getElementById('btnCancel').style.display = 'inline';
+            } catch (e) {
+                alert('Gagal ambil data');
+            }
+        }
+
+        // 4. Hapus Data
+        async function deleteBook(id) {
+            if (confirm('Yakin hapus data ini?')) {
+                try {
+                    await axios.delete(`${API_URL}/${id}`);
+                    fetchBooks();
+                } catch (e) {
+                    alert('Gagal hapus');
+                }
+            }
+        }
+
+        function resetForm() {
+            document.getElementById('bookId').value = '';
+            document.getElementById('title').value = '';
+            document.getElementById('author').value = '';
+            document.getElementById('year').value = '';
+            document.getElementById('description').value = '';
+            document.getElementById('formTitle').innerText = 'Tambah Buku Baru (POST)';
+            document.getElementById('btnSave').innerText = 'Simpan Data';
+            document.getElementById('btnCancel').style.display = 'none';
+            document.getElementById('errorBox').style.display = 'none';
+        }
+
+        window.onload = fetchBooks;
+    </script>
+</body>
+</html>
